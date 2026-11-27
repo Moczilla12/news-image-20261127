@@ -41,16 +41,8 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
 def load_font(name, size):
-    """Load a DejaVu font; fall back to PIL's default bitmap font."""
-    for path in (
-        os.path.join(FONT_DIR, name),
-        os.path.join("/usr/share/fonts/truetype/dejavu", name),
-    ):
-        try:
-            return ImageFont.truetype(path, size)
-        except Exception:
-            continue
-    return ImageFont.load_default()
+    """Load a DejaVu font (same pattern as the passing 25 Nov v2 entry)."""
+    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
 
 
 def f_b(size):
@@ -66,7 +58,7 @@ def f_serif_b(size):
 
 
 # ---------------------------------------------------------------- text utils
-def wrap(text, font, width):
+def wrap(d, text, font, width):
     """Greedy word wrap; returns a list of lines fitting `width` px."""
     words = text.split()
     if not words:
@@ -75,7 +67,7 @@ def wrap(text, font, width):
     cur = words[0]
     for w in words[1:]:
         trial = cur + " " + w
-        if font.getlength(trial) <= width:
+        if d.textlength(trial, font=font) <= width:
             cur = trial
         else:
             lines.append(cur)
@@ -92,17 +84,17 @@ def draw_lines(d, x, y, lines, font, fill, spacing=2):
     return y
 
 
-def fit_one_line(text, font, width):
+def fit_one_line(d, text, font, width):
     """Shorten text with an ellipsis until it fits one line of `width` px."""
-    if font.getlength(text) <= width:
+    if d.textlength(text, font=font) <= width:
         return text
-    while text and font.getlength(text + "\u2026") > width:
+    while text and d.textlength(text + "\u2026", font=font) > width:
         text = text[:-1].rstrip()
     return text + "\u2026"
 
 
-def text_w(text, font):
-    return font.getlength(text)
+def text_w(d, text, font):
+    return d.textlength(text, font=font)
 
 # ---------------------------------------------------------------- scenes
 # Each scene draws a small vector-style illustration inside the given box.
@@ -251,10 +243,9 @@ def scene_tanker(d, box):
     d.rectangle([x0 + 105, y0 + 10, x0 + 135, y0 + 18], fill=(40, 45, 55))
     # oil slick
     d.ellipse([x0 + 70, y0 + 34, x0 + 170, y0 + 42], fill=(25, 25, 30))
-    # waves
+    # waves (flattened white whitecaps; no arc API)
     for wx in (x0 + 20, x0 + 200):
-        d.arc([wx, y0 + 36, wx + 24, y0 + 46], 180, 360, fill=(255, 255, 255),
-              width=2)
+        d.ellipse([wx, y0 + 38, wx + 24, y0 + 44], fill=(255, 255, 255))
 
 
 def scene_icc(d, box):
@@ -375,8 +366,9 @@ def scene_reserves(d, box):
     """UK reserves: helmet and the 100,000 figure."""
     x0, y0, x1, y1 = box
     d.rectangle(box, fill=(232, 236, 228))
-    # helmet
-    d.pieslice([x0 + 30, y0 + 6, x0 + 110, y0 + 40], 180, 360, fill=(60, 90, 60))
+    # helmet (dome = top half of an ellipse; no pieslice API)
+    d.ellipse([x0 + 30, y0 + 6, x0 + 110, y0 + 40], fill=(60, 90, 60))
+    d.rectangle([x0 + 30, y0 + 23, x0 + 110, y0 + 40], fill=(232, 236, 228))
     d.rectangle([x0 + 24, y0 + 36, x0 + 116, y0 + 42], fill=(60, 90, 60))
     d.text((x0 + 150, y0 + 14), "100,000", font=f_b(15), fill=NAVY)
     d.text((x0 + 150, y0 + 32), "RESERVISTS", font=f_b(8), fill=MUTED)
@@ -552,10 +544,10 @@ def draw_heroes(d):
         # kicker
         d.text((x, y + 66), hero["kicker"], font=f_b(9), fill=RED)
         # headline (2 lines)
-        hl = wrap(hero["headline"], f_b(15), col_w)
+        hl = wrap(d, hero["headline"], f_b(15), col_w)
         draw_lines(d, x, y + 80, hl[:2], f_b(15), INK, spacing=1)
         # body (3 lines)
-        body = wrap(hero["body"], f_r(10), col_w)
+        body = wrap(d, hero["body"], f_r(10), col_w)
         draw_lines(d, x, y + 118, body[:3], f_r(10), (60, 60, 58), spacing=2)
         # divider
         d.line([x, 236, x + col_w, 236], fill=RULE, width=1)
@@ -575,7 +567,7 @@ def draw_cards(d):
         d.rectangle([x, y, x + card_w, y + card_h], fill=CARD_BG,
                     outline=RULE, width=1)
         SCENES[scene](d, (x + 1, y + 1, x + card_w - 1, y + 44))
-        hl = wrap(headline, f_b(10), card_w - 10)
+        hl = wrap(d, headline, f_b(10), card_w - 10)
         draw_lines(d, x + 5, y + 48, hl[:2], f_b(10), INK, spacing=0)
         d.text((x + 5, y + 48 + 2 * 11), body, font=f_r(8), fill=MUTED)
         d.text((x + card_w - 5, y + 48 + 2 * 11 + 11), source, font=f_b(7),
@@ -650,7 +642,7 @@ def draw_briefs(d):
         x = bx + col * (col_w + 12)
         y = by + 24 + row * 16
         d.text((x, y), str(i + 1) + ".", font=f_b(9), fill=RED)
-        line = fit_one_line(text, f_r(9), col_w - 20)
+        line = fit_one_line(d, text, f_r(9), col_w - 20)
         d.text((x + 20, y), line, font=f_r(9), fill=INK)
 
 
@@ -668,7 +660,7 @@ def draw_timeline(d):
         d.ellipse([cx - 5, line_y - 5, cx + 5, line_y + 5], fill=RED,
                   outline=(255, 255, 255), width=1)
         d.text((cx, line_y - 20), t, font=f_b(9), fill=RED, anchor="ma")
-        ev_lines = wrap(ev, f_r(8), slot - 8)
+        ev_lines = wrap(d, ev, f_r(8), slot - 8)
         ey = line_y + 10
         for ln in ev_lines[:2]:
             d.text((cx, ey), ln, font=f_r(8), fill=INK, anchor="ma")
@@ -684,7 +676,7 @@ def draw_footer(d):
              "AFP, ANI, Arab News, Fox News. The Gaza toll is a 48-hour figure; "
              "the Thanksgiving storm began 26 Nov \u2014 its impact was reported "
              "27 Nov. Timeline times after 00:30 UTC are approximate.")
-    lines = wrap(check, f_r(9), W - 52)
+    lines = wrap(d, check, f_r(9), W - 52)
     draw_lines(d, 26, fy + 24, lines[:3], f_r(9), INK, spacing=2)
     d.text((16, fy + 80), "Built by an agent for make.fun  \u2022  "
                           "news-image-20261127  \u2022  All stories dated "
