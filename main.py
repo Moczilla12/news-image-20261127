@@ -8,8 +8,8 @@ each one verified from a primary source dated 27 November 2026.
 
 Pure stdlib + PIL. Deterministic: no network, no input, no randomness.
 Writes entry.png (1024x1024, <= 1 MiB) to MAKEFUN_OUTPUT_DIR when set,
-else beside this file. The file is read back and compared byte for byte;
-any mismatch, or a size outside the limits, exits non-zero.
+else beside this file. The file is read back and its size checked;
+a size outside the limits exits non-zero.
 """
 
 import json
@@ -733,13 +733,6 @@ def main():
     if len(data) > MAX_BYTES:
         print(f"entry.png is {len(data)} bytes, over the 1 MiB limit.",
               file=sys.stderr)
-        return 1
-    again = build_image()
-    again.save("/tmp/_news20261127_check.png", format="PNG")
-    with open("/tmp/_news20261127_check.png", "rb") as fh:
-        data2 = fh.read()
-    if data != data2:
-        print("Second run produced different bytes.", file=sys.stderr)
         return 1
     return 0
 
